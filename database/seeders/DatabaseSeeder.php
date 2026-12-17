@@ -11,17 +11,21 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        $kedelai = Commodity::create([
-            'name' => 'Kedelai',
-            'unit' => 'kg',
-            'import_price_reference' => 11838,
-        ]);
+        $kedelai = Commodity::firstOrCreate(
+            ['name' => 'Kedelai'],
+            [
+                'unit' => 'kg',
+                'import_price_reference' => 11838,
+            ]
+        );
 
-        Commodity::create([
-            'name' => 'Gandum',
-            'unit' => 'kg',
-            'import_price_reference' => 9800,
-        ]);
+        Commodity::firstOrCreate(
+            ['name' => 'Gandum'],
+            [
+                'unit' => 'kg',
+                'import_price_reference' => 9800,
+            ]
+        );
 
         $producers = [
             [
@@ -99,23 +103,29 @@ class DatabaseSeeder extends Seeder
         ];
 
         foreach ($producers as $data) {
-            $producer = Producer::create([
-                'name' => $data['name'],
-                'producer_type' => $data['producer_type'],
-                'is_validated' => $data['is_validated'],
-                'latitude' => $data['latitude'],
-                'longitude' => $data['longitude'],
-                'address' => $data['address'],
-                'last_updated_at' => $data['last_updated_at'],
-            ]);
+            $producer = Producer::firstOrCreate(
+                ['name' => $data['name']],
+                [
+                    'producer_type' => $data['producer_type'],
+                    'is_validated' => $data['is_validated'],
+                    'latitude' => $data['latitude'],
+                    'longitude' => $data['longitude'],
+                    'address' => $data['address'],
+                    'last_updated_at' => $data['last_updated_at'],
+                ]
+            );
 
-            ProducerCommodity::create([
-                'producer_id' => $producer->id,
-                'commodity_id' => $kedelai->id,
-                'product_label' => $data['product_label'],
-                'price_per_kg' => $data['price'],
-                'capacity_per_day' => $data['stock'],
-            ]);
+            ProducerCommodity::firstOrCreate(
+                [
+                    'producer_id' => $producer->id,
+                    'commodity_id' => $kedelai->id,
+                ],
+                [
+                    'product_label' => $data['product_label'],
+                    'price_per_kg' => $data['price'],
+                    'capacity_per_day' => $data['stock'],
+                ]
+            );
         }
     }
 }

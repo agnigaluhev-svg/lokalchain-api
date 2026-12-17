@@ -9,7 +9,8 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('users', function (Blueprint $table) {
-            $table->enum('role', ['produsen', 'kud', 'umkm'])->default('umkm')->after('email');
+            // String, bukan enum: portabel untuk MySQL & PostgreSQL dan peran baru bisa ditambah.
+            $table->string('role', 20)->default('umkm')->after('email');
             $table->string('phone')->nullable()->after('role');
         });
     }

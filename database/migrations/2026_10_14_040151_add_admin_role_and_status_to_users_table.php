@@ -9,8 +9,11 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // enum diganti string supaya peran baru (admin) bisa dipakai
-        DB::statement("ALTER TABLE users MODIFY role VARCHAR(20) NOT NULL DEFAULT 'umkm'");
+        // enum MySQL diganti string supaya peran baru (admin) bisa dipakai.
+        // PostgreSQL sudah membuat kolom role sebagai varchar pada migrasi sebelumnya.
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE users MODIFY role VARCHAR(20) NOT NULL DEFAULT 'umkm'");
+        }
 
         Schema::table('users', function (Blueprint $table) {
             $table->boolean('is_active')->default(true)->after('phone');
@@ -25,6 +28,8 @@ return new class extends Migration
             $table->dropColumn('is_active');
         });
 
-        DB::statement("ALTER TABLE users MODIFY role ENUM('produsen','kud','umkm') NOT NULL DEFAULT 'umkm'");
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE users MODIFY role ENUM('produsen','kud','umkm') NOT NULL DEFAULT 'umkm'");
+        }
     }
 };
