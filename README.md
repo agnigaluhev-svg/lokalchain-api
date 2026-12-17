@@ -271,7 +271,7 @@ Aplikasi sudah dapat dicoba di:
 
 ### Deploy produksi (ringkas)
 
-- **Backend**: proyek Vercel `lokalchain-backend` (Container Function dari `Dockerfile` + `Caddyfile`), environment `DB_CONNECTION=pgsql` mengarah ke Neon PostgreSQL. Deploy ulang dari root repo: `npx vercel@latest deploy --prod --yes`.
+- **Backend**: proyek Vercel `lokalchain-backend` (Container Function dari `Dockerfile` + `Caddyfile`), environment `DB_CONNECTION=pgsql` mengarah ke Neon PostgreSQL. Proyek terhubung ke GitHub `main`, jadi push otomatis memicu deploy; deploy manual dari root repo: `npx vercel@latest deploy --prod --yes`.
 - **Frontend**: proyek Vercel `lokalchain-api` dengan Root Directory `frontend`; `VITE_API_BASE` diisi `https://lokalchain-backend.vercel.app/api`.
 - **Cron kurs**: workflow `.github/workflows/rates-check.yml` memanggil `https://lokalchain-backend.vercel.app/api/cron/rates` tiap 6 jam memakai GitHub Actions secret `CRON_SECRET` (nilai sama dengan environment variable `CRON_SECRET` di proyek backend Vercel).
 
