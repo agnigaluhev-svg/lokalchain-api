@@ -17,9 +17,9 @@
   <p>
     <a href="https://laravel.com"><img alt="Laravel" src="https://img.shields.io/badge/Laravel-13-FF2D20?logo=laravel&amp;logoColor=white"></a>
     <a href="https://react.dev"><img alt="React" src="https://img.shields.io/badge/React-19-61DAFB?logo=react&amp;logoColor=black"></a>
-    <a href="https://www.mysql.com"><img alt="MySQL" src="https://img.shields.io/badge/MySQL-8-4479A1?logo=mysql&amp;logoColor=white"></a>
+    <a href="https://www.postgresql.org"><img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&amp;logoColor=white"></a>
     <a href="https://vercel.com"><img alt="Vercel" src="https://img.shields.io/badge/Frontend-Vercel-000000?logo=vercel&amp;logoColor=white"></a>
-    <a href="https://railway.app"><img alt="Railway" src="https://img.shields.io/badge/Backend-Railway-0B0D0E?logo=railway&amp;logoColor=white"></a>
+    <a href="https://vercel.com"><img alt="Backend Vercel" src="https://img.shields.io/badge/Backend-Vercel-000000?logo=vercel&amp;logoColor=white"></a>
   </p>
 
   <p>
@@ -57,7 +57,7 @@ Proyek ini dibuat untuk **NSEC 2026**. Fokusnya bukan menambah sebanyak mungkin 
    - Menampilkan ranking, harga per kg, stok, jarak, dan status kesegaran data.
 
 2. **📉 Pemantauan kurs USD/IDR + mode krisis**
-   - Laravel Scheduler mengecek kurs setiap **6 jam**.
+   - Endpoint cron terproteksi (`/api/cron/rates`) dipanggil scheduler eksternal (GitHub Actions) setiap **6 jam**.
    - Status **krisis** aktif bila rupiah melemah **≥ 3%** dibanding baseline sekitar 7 hari.
    - Dashboard menampilkan kurs terbaru, perubahan, tren, dan status normal/krisis.
 
@@ -134,16 +134,16 @@ Krisis       change_percent = ((kurs_sekarang − baseline) / baseline) × 100
 flowchart LR
     U[UMKM · Produsen<br/>KUD · Admin] -->|HTTPS| FE[React + Vite<br/>Vercel]
     FE -->|REST JSON + Bearer token| API[Laravel API<br/>Sanctum + role middleware]
-    API --> DB[(MySQL)]
+    API --> DB[(Neon PostgreSQL)]
     API -->|cek USD/IDR| EXT[ExchangeRate-API]
-    SCH[Laravel Scheduler<br/>rates:check] --> API
+    SCH[GitHub Actions cron<br/>tiap 6 jam] -->|Bearer CRON_SECRET| API
 ```
 
-- **Backend**: [Laravel 13](https://laravel.com) API-only, PHP 8.3+, Laravel Sanctum, Laravel Scheduler.
+- **Backend**: [Laravel 13](https://laravel.com) API-only, PHP 8.3+, Laravel Sanctum, container FrankenPHP di Vercel Functions.
 - **Frontend**: [React 19](https://react.dev) + [Vite 8](https://vite.dev), CSS, `fetch` API.
-- **Database**: MySQL 8.
+- **Database**: PostgreSQL (Neon) di produksi; migrasi tetap kompatibel dengan MySQL untuk pengembangan lokal.
 - **Integrasi**: [ExchangeRate-API](https://www.exchangerate-api.com/) untuk kurs USD → IDR.
-- **Deployment**: Vercel (frontend) dan Railway (backend).
+- **Deployment**: Vercel (frontend & backend Container Function) + Neon PostgreSQL; GitHub Actions untuk cron kurs tiap 6 jam.
 - **Dokumentasi**: Mermaid untuk diagram, Markdown untuk arsitektur dan matriks akses.
 
 Alur data lengkap, ERD, dan matriks akses ada di [`docs/ARSITEKTUR.md`](docs/ARSITEKTUR.md).
@@ -158,6 +158,7 @@ Alur data lengkap, ERD, dan matriks akses ada di [`docs/ARSITEKTUR.md`](docs/ARS
 4. **Pembatasan percobaan** — login/registrasi `throttle:10,1`, cek kurs manual `throttle:6,1`.
 5. **Akun nonaktif** — ditolak saat login dan seluruh tokennya dicabut saat dinonaktifkan.
 6. **CORS terbatas** — origin diatur lewat `CORS_ALLOWED_ORIGINS`, bukan wildcard produksi.
+7. **Endpoint cron terproteksi** — `/api/cron/rates` hanya menerima `Authorization: Bearer <CRON_SECRET>`; rahasia tidak dikirim ke frontend.
 
 > Token disimpan di `localStorage` pada frontend. Untuk produksi jangka panjang, cookie `HttpOnly` + SameSite atau rotasi token lebih aman.
 
@@ -183,7 +184,7 @@ Alur data lengkap, ERD, dan matriks akses ada di [`docs/ARSITEKTUR.md`](docs/ARS
 ### Prasyarat
 
 - PHP **8.3+** dan Composer
-- MySQL **8**
+- PostgreSQL **14+** (produksi memakai Neon; MySQL 8 juga didukung)
 - Node.js **20+**
 - API key [ExchangeRate-API](https://www.exchangerate-api.com/)
 
@@ -206,7 +207,7 @@ Alur data lengkap, ERD, dan matriks akses ada di [`docs/ARSITEKTUR.md`](docs/ARS
 
 3. **Konfigurasi `.env`**
 
-   Sesuaikan MySQL dan integrasi kurs. Contoh **placeholder** — jangan commit file `.env`:
+   Sesuaikan PostgreSQL (atau MySQL) dan integrasi kurs. Contoh **placeholder** — jangan commit file `.env`:
 
    ```dotenv
    APP_NAME=LokalChain
@@ -214,14 +215,15 @@ Alur data lengkap, ERD, dan matriks akses ada di [`docs/ARSITEKTUR.md`](docs/ARS
    APP_DEBUG=true
    APP_URL=http://127.0.0.1:8000
 
-   DB_CONNECTION=mysql
+   DB_CONNECTION=pgsql
    DB_HOST=127.0.0.1
-   DB_PORT=3306
+   DB_PORT=5432
    DB_DATABASE=lokalchain
-   DB_USERNAME=root
+   DB_USERNAME=postgres
    DB_PASSWORD=
 
    EXCHANGE_RATE_API_KEY=your_api_key_here
+   CRON_SECRET=rahasia_acak_untuk_cron
    CORS_ALLOWED_ORIGINS=http://localhost:5173
    SANCTUM_TOKEN_EXPIRATION_MINUTES=10080
 
@@ -266,6 +268,12 @@ Aplikasi sudah dapat dicoba di:
 **🌐 [https://lokalchain-api.vercel.app/](https://lokalchain-api.vercel.app/)**
 
 > Demo memakai data produsen **simulasi** dan harga impor **referensi/asumsi**. Jika halaman gagal memuat data, tunggu beberapa saat lalu muat ulang — layanan backend dapat sedang cold start.
+
+### Deploy produksi (ringkas)
+
+- **Backend**: proyek Vercel `lokalchain-backend` (Container Function dari `Dockerfile` + `Caddyfile`), environment `DB_CONNECTION=pgsql` mengarah ke Neon PostgreSQL. Deploy ulang dari root repo: `npx vercel@latest deploy --prod --yes`.
+- **Frontend**: proyek Vercel `lokalchain-api` dengan Root Directory `frontend`; `VITE_API_BASE` diisi `https://lokalchain-backend.vercel.app/api`.
+- **Cron kurs**: workflow `.github/workflows/rates-check.yml` memanggil `https://lokalchain-backend.vercel.app/api/cron/rates` tiap 6 jam memakai GitHub Actions secret `CRON_SECRET` (nilai sama dengan environment variable `CRON_SECRET` di proyek backend Vercel).
 
 ---
 

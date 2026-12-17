@@ -2,6 +2,9 @@ frontend
 docs
 .git
 .github
+.vercel
+.env
+.env.*
 node_modules
 vendor
 storage/logs

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AdminController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CommodityController;
+use App\Http\Controllers\CronController;
 use App\Http\Controllers\ExchangeRateController;
 use App\Http\Controllers\ProducerController;
 use App\Http\Controllers\RecommendationController;
@@ -18,6 +19,9 @@ Route::middleware('throttle:10,1')->group(function () {
 Route::get('/commodities', [CommodityController::class, 'index']);
 Route::get('/exchange-rate/latest', [ExchangeRateController::class, 'latest']);
 Route::get('/exchange-rate/history', [ExchangeRateController::class, 'history']);
+
+// Dipanggil scheduler eksternal (GitHub Actions / Vercel Cron), dilindungi CRON_SECRET.
+Route::match(['GET', 'POST'], '/cron/rates', [CronController::class, 'rates']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);

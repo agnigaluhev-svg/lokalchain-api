@@ -16,29 +16,32 @@ flowchart LR
         FE[React 19 + Vite]
     end
 
-    subgraph Backend["Backend — Railway / lokal"]
+    subgraph Backend["Backend — Vercel Container / lokal"]
         API[Laravel 13 API]
         MW[Sanctum + middleware role]
         SVC[Service: kurs · jarak · rekomendasi]
-        SCH[Scheduler rates:check]
+        CRON[Endpoint /api/cron/rates]
     end
 
-    DB[(MySQL)]
+    DB[(Neon PostgreSQL)]
     EXT[ExchangeRate-API]
+    SCH[GitHub Actions cron]
 
     B --> FE
     FE -->|HTTPS · REST JSON| API
     API --> MW
     MW --> SVC
     SVC --> DB
-    SCH -->|tiap 6 jam| EXT
-    SCH --> DB
+    SCH -->|tiap 6 jam · Bearer CRON_SECRET| CRON
+    CRON -->|rates:check| EXT
+    CRON --> DB
     API -->|manual check| EXT
 ```
 
 - **Frontend** tidak menyimpan data bisnis; seluruh keputusan akses dan perhitungan dilakukan di API.
 - **Backend** bersifat API-only. Tidak ada rendering Blade untuk aplikasi utama.
 - **ExchangeRate-API** adalah satu-satunya layanan eksternal yang dipanggil, yaitu untuk kurs USD → IDR.
+- **Cron** berjalan lewat GitHub Actions (`.github/workflows/rates-check.yml`) karena scheduler Laravel tidak berjalan sendiri di Vercel Functions; endpoint `/api/cron/rates` dilindungi `CRON_SECRET`.
 
 ---
 
@@ -51,7 +54,7 @@ sequenceDiagram
     participant U as Pengguna
     participant FE as React
     participant API as Laravel
-    participant DB as MySQL
+    participant DB as Neon PostgreSQL
 
     U->>FE: Isi form registrasi/login
     FE->>API: POST /api/register atau /api/login
@@ -75,7 +78,7 @@ sequenceDiagram
     participant API as RecommendationController
     participant RS as RecommendationService
     participant DS as DistanceService
-    participant DB as MySQL
+    participant DB as Neon PostgreSQL
 
     U->>FE: Pilih komoditas, qty, lokasi
     FE->>API: GET /api/recommendations?commodity_id&latitude&longitude&qty
@@ -114,14 +117,14 @@ Catatan penting:
 
 ```mermaid
 sequenceDiagram
-    participant SCH as Scheduler
-    participant CMD as rates:check
+    participant SCH as GitHub Actions cron
+    participant CMD as Endpoint /api/cron/rates
     participant SVC as ExchangeRateService
     participant EXT as ExchangeRate-API
-    participant DB as MySQL
+    participant DB as Neon PostgreSQL
     participant FE as Dashboard
 
-    SCH->>CMD: setiap 6 jam
+    SCH->>CMD: setiap 6 jam · Bearer CRON_SECRET
     CMD->>SVC: checkAndLogRate()
     SVC->>EXT: GET kurs USD
     EXT-->>SVC: rate IDR
@@ -142,7 +145,7 @@ sequenceDiagram
 sequenceDiagram
     participant P as Produsen
     participant API as Laravel
-    participant DB as MySQL
+    participant DB as Neon PostgreSQL
     participant K as KUD
 
     P->>API: POST /api/my-listings
@@ -277,7 +280,7 @@ Pemisahan ini bukan pengganti keamanan: UI hanya mengarahkan pengalaman, sedangk
 
 ## 6. Batasan arsitektur
 
-- Tidak ada antrean/worker terpisah; pengecekan kurs memakai scheduler Laravel.
+- Tidak ada antrean/worker terpisah; pengecekan kurs otomatis memakai cron GitHub Actions yang memanggil endpoint terproteksi `/api/cron/rates` (Laravel Scheduler tetap tersedia untuk lokal).
 - Tidak ada cache khusus untuk hasil rekomendasi; query dijalankan ulang per permintaan.
 - Tidak ada layanan peta/rute. Peta frontend adalah proyeksi SVG dari koordinat.
 - Endpoint rekomendasi belum mengirim nomor telepon, sehingga aksi “Hubungi Pemasok” nonaktif.

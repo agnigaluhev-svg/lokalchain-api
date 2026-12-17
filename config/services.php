@@ -40,4 +40,8 @@ return [
         'base_url' => 'https://v6.exchangerate-api.com/v6',
     ],
 
+    'cron' => [
+        'secret' => env('CRON_SECRET'),
+    ],
+
 ];
